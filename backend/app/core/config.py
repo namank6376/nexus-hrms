@@ -46,6 +46,16 @@ class Settings(BaseSettings):
 
     MFA_ENCRYPTION_KEY: str = "dev-only-change-this-fernet-or-32-byte-key-nexus-hrms!!"
 
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_postgres_url(cls, value: str) -> str:
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return value.replace("postgres://", "postgresql+psycopg://", 1)
+            if value.startswith("postgresql://"):
+                return value.replace("postgresql://", "postgresql+psycopg://", 1)
+        return value
+
     CORS_ORIGINS: List[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
