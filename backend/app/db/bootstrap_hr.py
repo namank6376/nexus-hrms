@@ -2,6 +2,7 @@
 
 import os
 from datetime import timedelta
+from typing import Optional
 
 from pydantic import TypeAdapter
 from sqlalchemy import select
@@ -11,7 +12,11 @@ from app.core.security import hash_password, utc_now, validate_password_strength
 from app.db.seed import ensure_rbac_catalog
 from app.db.session import SessionLocal
 from app.models.auth import PasswordHistory, User, UserOrganizationMembership
-from app.models.organization import Organization
+from app.models.organization import (
+    Organization,
+    default_security_policy,
+    default_sso_config,
+)
 from app.models.rbac import UserRole
 from app.schemas.common import EnterpriseEmail
 from app.services.audit_service import record_audit_log
@@ -23,21 +28,54 @@ def bootstrap_hr_account(
     organization_code: str,
     email: str,
     password: str,
+    organization_name: Optional[str] = None,
+    organization_legal_name: Optional[str] = None,
 ) -> User:
     email_norm = TypeAdapter(EnterpriseEmail).validate_python(email)
     password_error = validate_password_strength(password)
     if password_error:
         raise ValueError(password_error)
 
+    normalized_code = organization_code.strip().upper()
+    if not normalized_code:
+        raise ValueError("An organization code is required.")
+
     organization = db.scalar(
         select(Organization).where(
-            Organization.code == organization_code.strip().upper(),
+            Organization.code == normalized_code,
             Organization.is_deleted.is_(False),
             Organization.status == "active",
         )
     )
     if not organization:
-        raise ValueError("An active organization with that code was not found.")
+        existing_organization = db.scalar(
+            select(Organization).where(Organization.code == normalized_code)
+        )
+        if existing_organization:
+            raise ValueError("An organization with that code exists but is not active.")
+
+        normalized_name = (organization_name or "").strip()
+        if not normalized_name:
+            raise ValueError(
+                "No active organization with that code was found. Set "
+                "BOOTSTRAP_HR_ORGANIZATION_NAME to create the initial organization."
+            )
+        normalized_legal_name = (
+            (organization_legal_name or "").strip() or normalized_name
+        )
+        organization = Organization(
+            code=normalized_code,
+            name=normalized_name,
+            legal_name=normalized_legal_name,
+            security_policy=default_security_policy(),
+            sso_config=default_sso_config(),
+        )
+        db.add(organization)
+        db.flush()
+        organization_created = True
+    else:
+        organization_created = False
+
     if db.scalar(select(User.id).where(User.email == email_norm)):
         raise ValueError("A user with that email already exists.")
 
@@ -92,6 +130,19 @@ def bootstrap_hr_account(
             scope_type="organization",
         )
     )
+    if organization_created:
+        record_audit_log(
+            db,
+            organization_id=organization.id,
+            actor_user_id=user.id,
+            actor_email=email_norm,
+            event_type="BOOTSTRAP_ORGANIZATION_CREATED",
+            module="organization",
+            resource_type="organization",
+            resource_id=str(organization.id),
+            action="bootstrap",
+            after_state={"code": organization.code, "name": organization.name},
+        )
     record_audit_log(
         db,
         organization_id=organization.id,
@@ -113,6 +164,8 @@ def main() -> None:
     organization_code = os.environ.get("BOOTSTRAP_HR_ORGANIZATION_CODE", "")
     email = os.environ.get("BOOTSTRAP_HR_EMAIL", "")
     password = os.environ.get("BOOTSTRAP_HR_PASSWORD", "")
+    organization_name = os.environ.get("BOOTSTRAP_HR_ORGANIZATION_NAME")
+    organization_legal_name = os.environ.get("BOOTSTRAP_HR_ORGANIZATION_LEGAL_NAME")
     if not organization_code or not email or not password:
         raise SystemExit(
             "Set BOOTSTRAP_HR_ORGANIZATION_CODE, BOOTSTRAP_HR_EMAIL, and "
@@ -125,6 +178,8 @@ def main() -> None:
             organization_code=organization_code,
             email=email,
             password=password,
+            organization_name=organization_name,
+            organization_legal_name=organization_legal_name,
         )
     print(
         f"Created the first HR manager account for {organization_code.strip().upper()} "

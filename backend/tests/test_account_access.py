@@ -4,6 +4,7 @@ import pytest
 from app.core.config import settings
 from app.db.bootstrap_hr import bootstrap_hr_account
 from app.db.seed import seed_development_data
+from app.models.organization import Organization
 from tests.conftest import auth_headers, login_as
 
 
@@ -136,5 +137,41 @@ def test_first_hr_bootstrap_is_limited_to_one_active_hr_manager(
             db_session,
             organization_code="NEXUS_GLOBAL",
             email="second.hr@example.com",
+            password="Workforce@2030",
+        )
+
+
+def test_first_hr_bootstrap_creates_initial_organization(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setattr(settings, "ENABLE_DEMO_MODE", False)
+    seed_development_data(db_session)
+
+    user = bootstrap_hr_account(
+        db_session,
+        organization_code="NX-0101",
+        email="first.hr@example.com",
+        password="Workforce@2030",
+        organization_name="Nexusfly",
+    )
+
+    organization = db_session.get(Organization, user.primary_organization_id)
+    assert organization is not None
+    assert organization.code == "NX-0101"
+    assert organization.name == "Nexusfly"
+    assert organization.legal_name == "Nexusfly"
+
+
+def test_first_hr_bootstrap_requires_name_to_create_initial_organization(
+    db_session, monkeypatch
+):
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setattr(settings, "ENABLE_DEMO_MODE", False)
+    seed_development_data(db_session)
+
+    with pytest.raises(ValueError, match="BOOTSTRAP_HR_ORGANIZATION_NAME"):
+        bootstrap_hr_account(
+            db_session,
+            organization_code="NX-0101",
+            email="first.hr@example.com",
             password="Workforce@2030",
         )
