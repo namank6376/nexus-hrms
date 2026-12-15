@@ -1,0 +1,179 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 14% 97%;
+    --foreground: 220 18% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 18% 12%;
+    --primary: 188 78% 38%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 94%;
+    --secondary-foreground: 220 18% 18%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 220 8% 42%;
+    --accent: 220 14% 92%;
+    --accent-foreground: 220 18% 16%;
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 12% 86%;
+    --input: 220 12% 84%;
+    --ring: 188 78% 38%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 230 18% 7%;     /* #0e0f14 cool graphite ground */
+    --foreground: 228 24% 96%;    /* #f2f3f7 bone */
+    --card: 227 17% 11%;          /* #16181f matte bento tile */
+    --card-foreground: 228 24% 96%;
+    --primary: 188 95% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 226 19% 15%;
+    --secondary-foreground: 222 14% 70%;
+    --muted: 226 19% 14%;
+    --muted-foreground: 220 9% 46%; /* #6b7180 */
+    --accent: 226 19% 17%;
+    --accent-foreground: 228 24% 96%;
+    --destructive: 351 95% 71%;   /* #fb7185 rose */
+    --destructive-foreground: 0 0% 100%;
+    --border: 224 17% 18%;        /* #262a35 hairline */
+    --input: 224 17% 18%;
+    --ring: 188 95% 58%;
+  }
+
+  :root[data-accent="cyan"] {
+    --primary: 188 78% 38%;
+    --ring: 188 78% 38%;
+  }
+  :root[data-accent="cobalt"] {
+    --primary: 224 82% 54%;
+    --ring: 224 82% 54%;
+  }
+  :root[data-accent="violet"] {
+    --primary: 267 78% 58%;
+    --ring: 267 78% 58%;
+  }
+  :root[data-accent="emerald"] {
+    --primary: 158 64% 40%;
+    --ring: 158 64% 40%;
+  }
+  :root[data-accent="amber"] {
+    --primary: 38 92% 48%;
+    --ring: 38 92% 48%;
+  }
+  :root[data-accent="pink"] {
+    --primary: 330 82% 52%;
+    --ring: 330 82% 52%;
+  }
+  :root[data-accent="red"] {
+    --primary: 0 66.4% 46.7%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 0 66.4% 46.7%;
+  }
+  .dark[data-accent="cyan"] {
+    --primary: 188 95% 58%;
+    --ring: 188 95% 58%;
+  }
+  .dark[data-accent="cobalt"] {
+    --primary: 224 92% 66%;
+    --ring: 224 92% 66%;
+  }
+  .dark[data-accent="violet"] {
+    --primary: 267 90% 72%;
+    --ring: 267 90% 72%;
+  }
+  .dark[data-accent="emerald"] {
+    --primary: 158 82% 55%;
+    --ring: 158 82% 55%;
+  }
+  .dark[data-accent="amber"] {
+    --primary: 38 96% 62%;
+    --ring: 38 96% 62%;
+  }
+  .dark[data-accent="pink"] {
+    --primary: 330 88% 68%;
+    --ring: 330 88% 68%;
+  }
+  .dark[data-accent="red"] {
+    --primary: 0 100% 63.9%;
+    --primary-foreground: 0 0% 8%;
+    --ring: 0 100% 63.9%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    min-height: 100%;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 4rem;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20;
+    min-height: 100dvh;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+.font-mono-tabular {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-tile {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 30px -14px rgba(0, 0, 0, 0.55),
+    0 22px 50px -20px rgba(0, 0, 0, 0.65);
+  transition:
+    border-color 220ms ease,
+    box-shadow 260ms ease;
+}
+
+.dark .bento-tile-hero {
+  background-color: #1b1e27;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bento-tile {
+    transition:
+      transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1),
+      border-color 220ms ease,
+      box-shadow 260ms ease;
+  }
+  .bento-tile:hover {
+    transform: translateY(-4px);
+    border-color: hsl(var(--primary) / 0.38);
+  }
+}
+
+@media (max-width: 767px) {
+  .bento-tile {
+    border-radius: 18px;
+  }
+}
+
+.pulse-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pulse-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pulse-scroll::-webkit-scrollbar-thumb {
+  background: #262a35;
+  border-radius: 9999px;
+}
