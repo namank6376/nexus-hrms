@@ -21,6 +21,7 @@ NEXUS HRMS is an enterprise-grade, multi-company, multi-location HRMS engineered
    ```bash
    cp .env.example .env
    ```
+   For local demo accounts, set `ENABLE_DEMO_MODE=true` before starting. Keep it `false` in production.
 2. Launch PostgreSQL, Redis, FastAPI Backend, Celery Worker, and Next.js Frontend:
    ```bash
    docker compose up --build
@@ -69,4 +70,11 @@ npm run dev
 
 ## Development Seed Personas (`ENABLE_DEMO_MODE=true` only)
 When `ENV=development` and `ENABLE_DEMO_MODE=true`, the seed command initializes two sample multinational organizations (`Nexus Global Corp` and `Nexus APAC Holdings`) and test accounts across key enterprise roles (Super Admin, Organization Admin, HR Manager, Payroll Administrator, Reporting Manager, and Employee).
-See `/api/v1/auth/dev-accounts` or the Development Quick-Fill panel on `/login`.
+Demo personas are intended only for local development and automated tests. They are not listed on the login page or through a public API.
+
+## Employee Account Access
+The login page accepts account access requests, which are stored in the organization's database for HR review. Users with both `settings.users:view` and `settings.users:create` can review requests under **Settings → Access Requests** and provision an employee account with a temporary password. The new user must change that password at first sign-in.
+
+HR must share the temporary password with the employee through a secure channel. No email provider is configured, so the app does not email the request or password. In production (`ENV=production`), startup deactivates existing `@nexus-demo.local` accounts without deleting their records.
+
+For a fresh production organization, bootstrap the first HR manager from the backend shell after migrations and the organization record exist. Set `BOOTSTRAP_HR_ORGANIZATION_CODE`, `BOOTSTRAP_HR_EMAIL`, and `BOOTSTRAP_HR_PASSWORD` as temporary service environment variables, run `python -m app.db.bootstrap_hr`, then remove those variables. The initial account is restricted to the HR manager role and must change its password at first sign-in; the command refuses to run if an active HR manager already exists.

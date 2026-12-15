@@ -1,4 +1,5 @@
 from app.models.audit import AuditLog
+from app.models.account_access import AccountAccessRequest
 from app.models.attendance import AttendanceCenterRequest, AttendanceRecord
 from app.models.auth import (
     LoginEvent,
@@ -34,6 +35,7 @@ from app.models.rbac import (
 )
 
 __all__ = [
+    "AccountAccessRequest",
     "AuditLog",
     "AttendanceRecord",
     "AttendanceCenterRequest",

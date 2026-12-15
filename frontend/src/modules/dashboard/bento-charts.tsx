@@ -25,6 +25,28 @@ export function BentoTile({
   );
 }
 
+function ChartLoading({
+  label,
+  className,
+  style,
+}: {
+  label: string;
+  className: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      style={style}
+      className={cn(
+        "animate-pulse rounded-xl bg-gradient-to-r from-muted/30 via-muted/60 to-muted/30",
+        className
+      )}
+    />
+  );
+}
+
 export function DeltaPill({
   value,
   positive = true,
@@ -86,9 +108,11 @@ export interface LineSeriesPoint {
 export function SmoothHeroLineChart({
   points,
   unitLabel = "staff",
+  loading = false,
 }: {
   points: LineSeriesPoint[];
   unitLabel?: string;
+  loading?: boolean;
 }) {
   const VIEW_W = 640;
   const VIEW_H = 248;
@@ -138,6 +162,16 @@ export function SmoothHeroLineChart({
 
   const markerLeftPct = (activePoint.x / VIEW_W) * 100;
   const markerTopPct = (activePoint.y / VIEW_H) * 100;
+
+  if (loading) {
+    return (
+      <ChartLoading
+        label="Loading workforce chart"
+        className="mt-1 w-full"
+        style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }}
+      />
+    );
+  }
 
   return (
     <div className="relative w-full mt-1 select-none">
@@ -229,7 +263,13 @@ export function SmoothHeroLineChart({
   );
 }
 
-export function TealLineSparkline({ values }: { values: number[] }) {
+export function TealLineSparkline({
+  values,
+  loading = false,
+}: {
+  values: number[];
+  loading?: boolean;
+}) {
   const safe = values.length >= 2 ? values : [0, values[0] ?? 1];
   const polyline = useMemo(() => {
     const w = 240;
@@ -245,6 +285,10 @@ export function TealLineSparkline({ values }: { values: number[] }) {
       })
       .join(" ");
   }, [safe]);
+
+  if (loading) {
+    return <ChartLoading label="Loading activity chart" className="h-11 w-full" />;
+  }
 
   return (
     <svg viewBox="0 0 240 50" className="w-full h-11 overflow-visible">
@@ -266,9 +310,19 @@ export function TealLineSparkline({ values }: { values: number[] }) {
   );
 }
 
-export function AmberMicroBars({ values }: { values: number[] }) {
+export function AmberMicroBars({
+  values,
+  loading = false,
+}: {
+  values: number[];
+  loading?: boolean;
+}) {
   const bars = values.length >= 2 ? values : [1, 1, 2, 2, 3, 2, 4];
   const maxBar = Math.max(...bars, 1);
+
+  if (loading) {
+    return <ChartLoading label="Loading hiring chart" className="h-11 w-full" />;
+  }
 
   return (
     <svg viewBox="0 0 240 50" className="w-full h-11">
@@ -301,14 +355,25 @@ export function GoalProgressRing({
   percent,
   label,
   subValue,
+  loading = false,
 }: {
   percent: number;
   label: string;
   subValue: string;
+  loading?: boolean;
 }) {
   const radius = 50;
   const circumference = 2 * Math.PI * radius;
   const arcLength = (Math.min(100, Math.max(0, percent)) / 100) * circumference;
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-2">
+        <ChartLoading label={`Loading ${label} chart`} className="h-[124px] w-[124px] rounded-full" />
+        <ChartLoading label={`Loading ${label} summary`} className="h-4 w-28" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center text-center justify-center gap-3 py-2">
@@ -343,9 +408,11 @@ export function GoalProgressRing({
 export function InlineTrendLine({
   points,
   positive = true,
+  loading = false,
 }: {
   points: number[];
   positive?: boolean;
+  loading?: boolean;
 }) {
   const safe = points.length >= 2 ? points : [1, 2];
   const w = 78;
@@ -360,6 +427,10 @@ export function InlineTrendLine({
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
+
+  if (loading) {
+    return <ChartLoading label="Loading trend chart" className="ml-auto h-[22px] w-[78px]" />;
+  }
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-[78px] h-[22px] ml-auto" aria-hidden="true">

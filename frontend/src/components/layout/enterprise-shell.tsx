@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { useTheme } from "@/contexts/theme-context";
 import { cn } from "@/lib/utils";
+import { PageLoader } from "@/components/shared/page-loader";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -46,6 +47,8 @@ export function EnterpriseShell({ children }: { children: React.ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const navItems = useMemo(() => {
     if (!context) return [];
@@ -84,6 +87,45 @@ export function EnterpriseShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    setIsNavigating(false);
+    if (navigationTimer.current) {
+      clearTimeout(navigationTimer.current);
+      navigationTimer.current = null;
+    }
+    return () => {
+      if (navigationTimer.current) clearTimeout(navigationTimer.current);
+    };
+  }, [pathname]);
+
+  const handleNavigationClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.target instanceof Element)
+    ) {
+      return;
+    }
+    const anchor = event.target.closest("a[href]");
+    if (
+      !(anchor instanceof HTMLAnchorElement) ||
+      anchor.target === "_blank" ||
+      anchor.hasAttribute("download")
+    ) {
+      return;
+    }
+    const targetUrl = new URL(anchor.href);
+    if (targetUrl.origin !== window.location.origin || targetUrl.pathname === pathname) return;
+
+    setIsNavigating(true);
+    if (navigationTimer.current) clearTimeout(navigationTimer.current);
+    navigationTimer.current = setTimeout(() => setIsNavigating(false), 15000);
+  };
+
   const initials = useMemo(() => {
     if (!context) return "NX";
     return `${context.first_name?.[0] || ""}${context.last_name?.[0] || ""}`.toUpperCase() || "NX";
@@ -102,7 +144,10 @@ export function EnterpriseShell({ children }: { children: React.ReactNode }) {
   if (!context) return null;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div
+      className="min-h-screen bg-background text-foreground flex flex-col"
+      onClick={handleNavigationClick}
+    >
       {/* Sticky Top App Bar (Pulse Dark Bento Console Shell) */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-3 px-3 sm:h-16 sm:gap-4 sm:px-6">
@@ -468,6 +513,8 @@ export function EnterpriseShell({ children }: { children: React.ReactNode }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      {isNavigating && <PageLoader label="Loading page..." overlay />}
     </div>
   );
 }

@@ -128,6 +128,7 @@ def create_user(
     actor: User,
     request_id: Optional[str] = None,
     ip_address: Optional[str] = None,
+    commit: bool = True,
 ) -> UserOut:
     email_norm = payload.email.strip().lower()
     if db.scalar(select(User).where(User.email == email_norm)):
@@ -199,7 +200,9 @@ def create_user(
         ip_address=ip_address,
         after_state={"email": user.email, "employee_code": user.employee_code},
     )
-    db.commit()
+    db.flush()
+    if commit:
+        db.commit()
     return _serialize_user(get_user_in_org(db, user_id=user.id, organization_id=organization_id), organization_id)
 
 

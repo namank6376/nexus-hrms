@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { EnterpriseShell } from "@/components/layout/enterprise-shell";
+import { PageLoader } from "@/components/shared/page-loader";
 import { useAuth } from "@/contexts/auth-context";
 
 export default function AuthenticatedLayout({
@@ -20,14 +21,7 @@ export default function AuthenticatedLayout({
   }, [context, loading, router]);
 
   if (loading || !context) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="space-y-2 text-center">
-          <div className="h-8 w-8 mx-auto animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <div className="text-xs text-muted-foreground">Verifying session & RBAC context...</div>
-        </div>
-      </div>
-    );
+    return <PageLoader label="Verifying session and access..." fullScreen />;
   }
 
   return <EnterpriseShell>{children}</EnterpriseShell>;

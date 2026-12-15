@@ -1,7 +1,13 @@
 import { apiRequest } from "@/services/api-client";
 import type { MessageResponse, PaginatedResponse } from "@/types/api";
 import type { LoginEvent } from "@/types/auth";
-import type { AuditLogItem, OrgUser, PermissionItem, Role } from "@/types/rbac";
+import type {
+  AccountAccessRequest,
+  AuditLogItem,
+  OrgUser,
+  PermissionItem,
+  Role,
+} from "@/types/rbac";
 
 export const rbacService = {
   listPermissions() {
@@ -44,6 +50,25 @@ export const rbacService = {
     if (search) q.set("search", search);
     if (status) q.set("status", status);
     return apiRequest<PaginatedResponse<OrgUser>>(`/users?${q.toString()}`);
+  },
+  listAccountAccessRequests(status = "pending") {
+    const q = new URLSearchParams({ status });
+    return apiRequest<AccountAccessRequest[]>(`/users/account-requests?${q.toString()}`);
+  },
+  provisionAccountAccessRequest(
+    requestId: string,
+    payload: { initial_password: string; employee_code?: string }
+  ) {
+    return apiRequest<OrgUser>(`/users/account-requests/${requestId}/provision`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  rejectAccountAccessRequest(requestId: string, review_note?: string) {
+    return apiRequest<AccountAccessRequest>(`/users/account-requests/${requestId}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ review_note }),
+    });
   },
   createUser(payload: {
     email: string;

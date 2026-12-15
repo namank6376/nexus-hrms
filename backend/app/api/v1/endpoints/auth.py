@@ -1,15 +1,13 @@
-from typing import List
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_active_organization_id, get_current_principal, get_current_user
-from app.core.config import settings
 from app.core.exceptions import NotFoundError, UnauthorizedError
 from app.db.session import get_db
-from app.db.seed import DEMO_PASSWORD
 from app.models.auth import User
 from app.models.organization import Organization
+from app.schemas.account_access import AccountAccessRequestCreate
 from app.schemas.auth import (
     AuthContextResponse,
     AuthResponse,
@@ -29,6 +27,7 @@ from app.schemas.auth import (
     SSOCallbackRequest,
 )
 from app.schemas.common import MessageResponse
+from app.services.account_access_service import submit_account_access_request
 from app.services.auth_service import (
     authenticate_with_password,
     build_auth_context,
@@ -46,6 +45,15 @@ from app.services.auth_service import (
 from app.services.session_service import revoke_session_by_id
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+@router.post("/account-requests", response_model=MessageResponse, status_code=202)
+def request_account_access(
+    payload: AccountAccessRequestCreate,
+    db: Session = Depends(get_db),
+):
+    submit_account_access_request(db, payload=payload)
+    return MessageResponse(message="Your request was submitted for HR review.")
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -276,28 +284,3 @@ def sso_callback(provider: str, payload: SSOCallbackRequest, db: Session = Depen
             code="SSO_NOT_CONFIGURED",
         )
     raise UnauthorizedError("External IdP signature verification requires production IdP certificate configuration.", code="SSO_IDP_REQUIRED")
-
-
-@router.get("/dev-accounts")
-def dev_accounts(db: Session = Depends(get_db)):
-    """Development-only demo persona listing (disabled outside development demo mode)."""
-    if not settings.is_demo_enabled:
-        raise NotFoundError("Endpoint unavailable.")
-    users = db.scalars(
-        select(User).where(User.email.like("%@nexus-demo.local"), User.is_deleted.is_(False))
-    ).all()
-    return {
-        "demo_mode": True,
-        "warning": "Development seed accounts only. Never enabled in production.",
-        "default_password": DEMO_PASSWORD,
-        "accounts": [
-            {
-                "display_name": u.display_name,
-                "email": u.email,
-                "employee_code": u.employee_code,
-                "phone_number": u.phone_number,
-                "is_super_admin": u.is_super_admin,
-            }
-            for u in users
-        ],
-    }

@@ -25,9 +25,9 @@
 
 ### Health & Metadata
 - `GET /api/v1/health` — Liveness & DB readiness check
-- `GET /api/v1/auth/dev-accounts` — Available **only** when `ENV=development` and `ENABLE_DEMO_MODE=true`; lists seeded demo personas for rapid testing.
 
 ### Authentication & Context
+- `POST /api/v1/auth/account-requests` — Publicly submit an account request for HR review; no account or password is created at this stage.
 - `POST /api/v1/auth/login` — Email or Employee ID + Password (handles account lockout, password expiry, risk scoring, MFA challenge issuance, session creation)
 - `POST /api/v1/auth/otp/request` — Request SMS/Email OTP for phone login or recovery
 - `POST /api/v1/auth/otp/verify` — Verify OTP and issue tokens (or MFA challenge if enabled)
@@ -68,6 +68,9 @@
 - `GET/POST /api/v1/rbac/roles` — List roles (system + org custom) / Create custom role or clone from template
 - `GET/PATCH/DELETE /api/v1/rbac/roles/{role_id}` — Manage role definition & permission allow/deny rules
 - `GET/POST /api/v1/users` — List users in active org / Provision user
+- `GET /api/v1/users/account-requests` — List access requests for the active organization; requires `settings.users:view`
+- `POST /api/v1/users/account-requests/{request_id}/provision` — Create an employee-role account with a forced password change; requires `settings.users:create`
+- `POST /api/v1/users/account-requests/{request_id}/reject` — Reject a pending access request; requires `settings.users:create`
 - `GET/PATCH /api/v1/users/{user_id}` — Update user details, org memberships, status
 - `POST /api/v1/users/{user_id}/roles` — Assign/replace scoped roles (`scope_type`, `scope_id`, validity window)
 - `POST /api/v1/users/{user_id}/unlock` — Admin account recovery: unlock locked account

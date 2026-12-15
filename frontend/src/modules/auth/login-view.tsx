@@ -14,14 +14,20 @@ import {
   Lock,
   Phone,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiClientError } from "@/services/api-client";
 import { authService } from "@/services/auth.service";
-import type { DevAccountsResponse } from "@/types/auth";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input, Label } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -33,6 +39,15 @@ const passwordSchema = z.object({
 
 const otpRequestSchema = z.object({
   phone_number: z.string().min(6, "Enter a valid phone number"),
+});
+
+const accountRequestSchema = z.object({
+  organization_code: z.string().trim().min(2, "Enter your organization code"),
+  email: z.string().trim().email("Enter a valid work email"),
+  first_name: z.string().trim().min(1, "Enter your first name"),
+  last_name: z.string().trim().min(1, "Enter your last name"),
+  phone_number: z.string().optional(),
+  message: z.string().max(500, "Keep your message under 500 characters").optional(),
 });
 
 export function LoginView() {
@@ -50,13 +65,13 @@ export function LoginView() {
   const [otpPhone, setOtpPhone] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [devOtpPreview, setDevOtpPreview] = useState<string | null>(null);
+  const [accountRequestOpen, setAccountRequestOpen] = useState(false);
+  const [accountRequestError, setAccountRequestError] = useState<string | null>(null);
 
   const [ssoInfo, setSsoInfo] = useState<{
     oidc: { enabled: boolean; provider_name: string };
     saml: { enabled: boolean; provider_name: string };
   } | null>(null);
-  const [devAccounts, setDevAccounts] = useState<DevAccountsResponse | null>(null);
-
   const form = useForm<z.infer<typeof passwordSchema>>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { identifier: "", password: "", organization_code: "" },
@@ -67,6 +82,11 @@ export function LoginView() {
     defaultValues: { phone_number: "" },
   });
 
+  const accountRequestForm = useForm<z.infer<typeof accountRequestSchema>>({
+    resolver: zodResolver(accountRequestSchema),
+    defaultValues: { organization_code: "NEXUS_GLOBAL" },
+  });
+
   useEffect(() => {
     if (context) {
       router.replace("/overview");
@@ -75,8 +95,23 @@ export function LoginView() {
 
   useEffect(() => {
     authService.getSsoProviders("NEXUS_GLOBAL").then(setSsoInfo).catch(() => null);
-    authService.getDevAccounts().then(setDevAccounts).catch(() => null);
   }, []);
+
+  const onAccountRequestSubmit = async (
+    values: z.infer<typeof accountRequestSchema>
+  ) => {
+    setAccountRequestError(null);
+    try {
+      const result = await authService.requestAccountAccess(values);
+      setInfoMsg(result.message);
+      setAccountRequestOpen(false);
+      accountRequestForm.reset({ organization_code: values.organization_code });
+    } catch (err) {
+      setAccountRequestError(
+        err instanceof ApiClientError ? err.message : "Unable to submit your account request."
+      );
+    }
+  };
 
   const onPasswordSubmit = async (values: z.infer<typeof passwordSchema>) => {
     setErrorMsg(null);
@@ -433,46 +468,98 @@ export function LoginView() {
                   </Button>
                 </div>
               </div>
+
+              <div className="border-t pt-3 text-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    setAccountRequestError(null);
+                    setErrorMsg(null);
+                    setAccountRequestOpen(true);
+                  }}
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Need access? Request an account
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
-          {/* Clearly Labeled Development-Only Seed Accounts */}
-          {devAccounts?.demo_mode && devAccounts.accounts.length > 0 && (
-            <Card className="border-dashed bg-muted/40">
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Development Demo Personas
-                  </CardTitle>
-                  <Badge variant="warning">DEV ONLY</Badge>
-                </div>
-                <CardDescription className="text-xs">
-                  Click a seeded persona to quick-fill credentials and inspect role-isolated RBAC views.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-2">
-                {devAccounts.accounts.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => {
-                      setAuthTab("credentials");
-                      form.setValue("identifier", acc.email);
-                      form.setValue("password", devAccounts.default_password);
-                    }}
-                    className="rounded-md border bg-card px-2.5 py-2 text-left hover:border-primary transition-colors"
-                  >
-                    <div className="text-xs font-medium truncate">{acc.display_name}</div>
-                    <div className="text-[11px] text-muted-foreground truncate">
-                      {acc.email.split("@")[0]} · {acc.employee_code}
-                    </div>
-                  </button>
-                ))}
-              </CardContent>
-            </Card>
-          )}
         </div>
       </div>
+
+      <Dialog
+        open={accountRequestOpen}
+        onOpenChange={(open) => {
+          setAccountRequestOpen(open);
+          if (!open) setAccountRequestError(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Request account access</DialogTitle>
+            <DialogDescription>
+              HR reviews requests in the authenticated access queue and provides a temporary
+              password after approval. Requests are not emailed.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={accountRequestForm.handleSubmit(onAccountRequestSubmit)}
+            className="space-y-3"
+          >
+            {accountRequestError && (
+              <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                {accountRequestError}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="request-first-name">First name</Label>
+                <Input id="request-first-name" autoComplete="given-name" {...accountRequestForm.register("first_name")} />
+                {accountRequestForm.formState.errors.first_name && (
+                  <p className="text-xs text-destructive">{accountRequestForm.formState.errors.first_name.message}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="request-last-name">Last name</Label>
+                <Input id="request-last-name" autoComplete="family-name" {...accountRequestForm.register("last_name")} />
+                {accountRequestForm.formState.errors.last_name && (
+                  <p className="text-xs text-destructive">{accountRequestForm.formState.errors.last_name.message}</p>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="request-email">Work email</Label>
+              <Input id="request-email" type="email" autoComplete="email" {...accountRequestForm.register("email")} />
+              {accountRequestForm.formState.errors.email && (
+                <p className="text-xs text-destructive">{accountRequestForm.formState.errors.email.message}</p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="request-phone">Phone (optional)</Label>
+                <Input id="request-phone" type="tel" autoComplete="tel" {...accountRequestForm.register("phone_number")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="request-organization">Organization code</Label>
+                <Input id="request-organization" {...accountRequestForm.register("organization_code")} />
+                {accountRequestForm.formState.errors.organization_code && (
+                  <p className="text-xs text-destructive">{accountRequestForm.formState.errors.organization_code.message}</p>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="request-message">Message (optional)</Label>
+              <Input id="request-message" maxLength={500} {...accountRequestForm.register("message")} />
+            </div>
+            <Button type="submit" className="w-full" disabled={accountRequestForm.formState.isSubmitting}>
+              {accountRequestForm.formState.isSubmitting ? "Submitting request..." : "Submit request"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

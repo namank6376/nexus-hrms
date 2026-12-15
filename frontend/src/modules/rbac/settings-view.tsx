@@ -23,7 +23,13 @@ import { ApiClientError } from "@/services/api-client";
 import { organizationService } from "@/services/organization.service";
 import { rbacService } from "@/services/rbac.service";
 import type { LoginEvent } from "@/types/auth";
-import type { AuditLogItem, OrgUser, PermissionItem, Role } from "@/types/rbac";
+import type {
+  AccountAccessRequest,
+  AuditLogItem,
+  OrgUser,
+  PermissionItem,
+  Role,
+} from "@/types/rbac";
 import { DataTable } from "@/components/shared/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +69,7 @@ export function SettingsView() {
   const canAssignRoles = hasPermission("settings.rbac:assign");
   const canViewUsers = hasPermission("settings.users:view");
   const canCreateUsers = hasPermission("settings.users:create");
+  const canReviewAccountRequests = canViewUsers && canCreateUsers;
   const canManageUsers = hasPermission("settings.users:manage");
   const canViewAudit = hasPermission("settings.audit:view");
   const canEditOrgPolicy = hasPermission("organization.orgs:edit");
@@ -70,6 +77,9 @@ export function SettingsView() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<PermissionItem[]>([]);
   const [users, setUsers] = useState<OrgUser[]>([]);
+  const [accountRequests, setAccountRequests] = useState<AccountAccessRequest[]>([]);
+  const [accountRequestsError, setAccountRequestsError] = useState<string | null>(null);
+  const [accountRequestsLoading, setAccountRequestsLoading] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loginEvents, setLoginEvents] = useState<LoginEvent[]>([]);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
@@ -85,6 +95,10 @@ export function SettingsView() {
   const [assignRoleId, setAssignRoleId] = useState("");
   const [assignScope, setAssignScope] = useState("organization");
   const [recoveryPreview, setRecoveryPreview] = useState<{ email: string; token: string } | null>(null);
+  const [provisionRequest, setProvisionRequest] = useState<AccountAccessRequest | null>(null);
+  const [provisionPassword, setProvisionPassword] = useState("");
+  const [provisionEmployeeCode, setProvisionEmployeeCode] = useState("");
+  const [requestActionLoading, setRequestActionLoading] = useState<string | null>(null);
 
   // Org security policy form state
   const [maxAttempts, setMaxAttempts] = useState(5);
@@ -115,6 +129,19 @@ export function SettingsView() {
         const uRes = await rbacService.listUsers(1, 50, debouncedUserSearch);
         setUsers(uRes.items);
       }
+      if (canReviewAccountRequests) {
+        setAccountRequestsLoading(true);
+        setAccountRequestsError(null);
+        try {
+          setAccountRequests(await rbacService.listAccountAccessRequests());
+        } catch (err) {
+          setAccountRequestsError(
+            err instanceof ApiClientError ? err.message : "Could not load account requests."
+          );
+        } finally {
+          setAccountRequestsLoading(false);
+        }
+      }
       if (canViewAudit) {
         const [aRes, lRes] = await Promise.all([
           rbacService.listAuditLogs(1, 30, debouncedAuditSearch),
@@ -134,7 +161,15 @@ export function SettingsView() {
     } catch {
       // Errors surfaced per action
     }
-  }, [canViewUsers, canViewAudit, debouncedUserSearch, debouncedAuditSearch, orgId, hasPermission]);
+  }, [
+    canViewUsers,
+    canReviewAccountRequests,
+    canViewAudit,
+    debouncedUserSearch,
+    debouncedAuditSearch,
+    orgId,
+    hasPermission,
+  ]);
 
   useEffect(() => {
     loadData();
@@ -163,6 +198,52 @@ export function SettingsView() {
       await refreshContext();
     } catch (err) {
       setFeedback({ type: "err", text: err instanceof ApiClientError ? err.message : "Permission update denied." });
+    }
+  };
+
+  const handleProvisionAccountRequest = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!provisionRequest) return;
+    setFeedback(null);
+    setRequestActionLoading(provisionRequest.id);
+    try {
+      await rbacService.provisionAccountAccessRequest(provisionRequest.id, {
+        initial_password: provisionPassword,
+        employee_code: provisionEmployeeCode.trim() || undefined,
+      });
+      setProvisionRequest(null);
+      setProvisionPassword("");
+      setProvisionEmployeeCode("");
+      setFeedback({
+        type: "ok",
+        text: `Provisioned ${provisionRequest.email}. Share the temporary password with them securely.`,
+      });
+      await loadData();
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof ApiClientError ? err.message : "Failed to provision this request.",
+      });
+    } finally {
+      setRequestActionLoading(null);
+    }
+  };
+
+  const handleRejectAccountRequest = async (accountRequest: AccountAccessRequest) => {
+    if (!window.confirm(`Decline the access request for ${accountRequest.email}?`)) return;
+    setFeedback(null);
+    setRequestActionLoading(accountRequest.id);
+    try {
+      await rbacService.rejectAccountAccessRequest(accountRequest.id, "Declined by HR.");
+      setFeedback({ type: "ok", text: `Declined the request for ${accountRequest.email}.` });
+      await loadData();
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof ApiClientError ? err.message : "Failed to decline this request.",
+      });
+    } finally {
+      setRequestActionLoading(null);
     }
   };
 
@@ -428,6 +509,11 @@ export function SettingsView() {
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="roles">Roles & Permission Matrix ({roles.length})</TabsTrigger>
           {canViewUsers && <TabsTrigger value="users">Users & Access ({users.length})</TabsTrigger>}
+          {canReviewAccountRequests && (
+            <TabsTrigger value="account-requests">
+              Access Requests ({accountRequests.length})
+            </TabsTrigger>
+          )}
           {canEditOrgPolicy && <TabsTrigger value="policies">Security Policies</TabsTrigger>}
           {canViewAudit && <TabsTrigger value="audit">Audit & Login Events</TabsTrigger>}
         </TabsList>
@@ -581,6 +667,85 @@ export function SettingsView() {
           </TabsContent>
         )}
 
+        {canReviewAccountRequests && (
+          <TabsContent value="account-requests">
+            <Card>
+              <CardHeader>
+                <CardTitle>Employee account access requests</CardTitle>
+                <CardDescription>
+                  Review pending requests, create an employee login, and give the temporary password
+                  directly to the employee. Temporary passwords must be changed at first sign-in.
+                  Add the person to the employee directory using the same email to enable workforce
+                  records such as attendance and tasks.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {accountRequestsError && (
+                  <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                    {accountRequestsError}
+                  </p>
+                )}
+                {accountRequestsLoading ? (
+                  <div
+                    className="h-20 animate-pulse rounded-lg bg-muted/50"
+                    aria-label="Loading account requests"
+                  />
+                ) : accountRequests.length === 0 ? (
+                  <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                    No pending account requests.
+                  </p>
+                ) : (
+                  accountRequests.map((accountRequest) => (
+                    <div
+                      key={accountRequest.id}
+                      className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="font-medium">
+                          {accountRequest.first_name} {accountRequest.last_name}
+                        </div>
+                        <div className="break-all text-xs text-muted-foreground">
+                          {accountRequest.email}
+                          {accountRequest.phone_number && ` · ${accountRequest.phone_number}`}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Submitted {formatDateTime(accountRequest.created_at)}
+                        </div>
+                        {accountRequest.message && (
+                          <p className="pt-1 text-xs">{accountRequest.message}</p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={requestActionLoading === accountRequest.id}
+                          onClick={() => {
+                            setProvisionRequest(accountRequest);
+                            setProvisionPassword("");
+                            setProvisionEmployeeCode("");
+                          }}
+                        >
+                          <UserPlus className="h-3.5 w-3.5" /> Provision
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={requestActionLoading === accountRequest.id}
+                          onClick={() => handleRejectAccountRequest(accountRequest)}
+                        >
+                          Decline
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
         {canEditOrgPolicy && (
           <TabsContent value="policies">
             <Card className="max-w-xl">
@@ -709,6 +874,62 @@ export function SettingsView() {
               </select>
             </div>
             <Button type="submit" className="w-full">Create Custom Role</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(provisionRequest)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setProvisionRequest(null);
+            setProvisionPassword("");
+            setProvisionEmployeeCode("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Provision account</DialogTitle>
+            <DialogDescription>
+              {provisionRequest?.email} will receive the employee role and must change this
+              temporary password at first sign-in.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleProvisionAccountRequest} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="request-employee-code">Employee code (optional)</Label>
+              <Input
+                id="request-employee-code"
+                value={provisionEmployeeCode}
+                onChange={(event) => setProvisionEmployeeCode(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="request-initial-password">Temporary password</Label>
+              <Input
+                id="request-initial-password"
+                type="password"
+                minLength={10}
+                autoComplete="new-password"
+                value={provisionPassword}
+                onChange={(event) => setProvisionPassword(event.target.value)}
+                required
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={
+                !provisionRequest ||
+                provisionPassword.length < 10 ||
+                requestActionLoading === provisionRequest?.id
+              }
+            >
+              {requestActionLoading === provisionRequest?.id
+                ? "Provisioning account..."
+                : "Create employee account"}
+            </Button>
           </form>
         </DialogContent>
       </Dialog>

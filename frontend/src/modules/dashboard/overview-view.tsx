@@ -697,7 +697,11 @@ export function OverviewView() {
               </div>
             </div>
 
-            <SmoothHeroLineChart points={heroSeriesPoints} unitLabel="employees" />
+            <SmoothHeroLineChart
+              points={heroSeriesPoints}
+              unitLabel="employees"
+              loading={loading}
+            />
           </BentoTile>
         ) : (
           <BentoTile variant="hero" className="md:col-span-2 lg:col-span-2 lg:row-span-2 gap-4">
@@ -738,7 +742,7 @@ export function OverviewView() {
               </div>
             </div>
             <div className="w-full pt-2">
-              <TealLineSparkline values={activeSparkValues} />
+              <TealLineSparkline values={activeSparkValues} loading={loading} />
             </div>
           </BentoTile>
         )}
@@ -758,7 +762,7 @@ export function OverviewView() {
               </div>
             </div>
             <div className="w-full pt-2">
-              <AmberMicroBars values={barValues} />
+              <AmberMicroBars values={barValues} loading={loading} />
             </div>
           </BentoTile>
         )}
@@ -810,6 +814,21 @@ export function OverviewView() {
               )}
             </div>
 
+            {loading ? (
+              <div className="space-y-4">
+                <div
+                  role="status"
+                  aria-label="Loading department chart"
+                  className="mx-auto h-[184px] w-[184px] animate-pulse rounded-full bg-muted/40"
+                />
+                <div className="space-y-2.5">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div key={item} className="h-4 animate-pulse rounded bg-muted/40" />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
             <div className="relative mx-auto flex items-center justify-center w-[184px] h-[184px]">
               <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90">
                 <circle cx="100" cy="100" r={68} fill="none" stroke="#262a35" strokeWidth="24" />
@@ -869,6 +888,8 @@ export function OverviewView() {
                 </button>
               ))}
             </div>
+              </>
+            )}
           </BentoTile>
         )}
 
@@ -879,6 +900,7 @@ export function OverviewView() {
               percent={verifiedPct}
               label={`PROFILES VERIFIED · ${totalCount} EMP`}
               subValue={`${verifiedCount} verified`}
+              loading={loading}
             />
           ) : (
             <div className="flex flex-col items-center justify-center text-center gap-2 py-4">
@@ -973,7 +995,7 @@ export function OverviewView() {
                           </td>
                           <td className="py-3 text-right font-mono-tabular text-[13px]">{share}%</td>
                           <td className="py-3 text-right">
-                            <InlineTrendLine points={spark} positive={positive} />
+                            <InlineTrendLine points={spark} positive={positive} loading={loading} />
                           </td>
                         </tr>
                       );

@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "NEXUS HRMS"
     APP_VERSION: str = "0.1.0-phase1"
     API_V1_PREFIX: str = "/api/v1"
-    ENABLE_DEMO_MODE: bool = True
+    ENABLE_DEMO_MODE: bool = False
 
     DATABASE_URL: str = f"sqlite+pysqlite:///{DEFAULT_SQLITE_PATH}"
     UPLOAD_DIR: str = DEFAULT_UPLOAD_DIR

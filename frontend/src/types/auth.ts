@@ -89,18 +89,3 @@ export interface LoginEvent {
   risk_factors: string[];
   created_at: string;
 }
-
-export interface DevDemoAccount {
-  display_name: string;
-  email: string;
-  employee_code: string | null;
-  phone_number: string | null;
-  is_super_admin: boolean;
-}
-
-export interface DevAccountsResponse {
-  demo_mode: boolean;
-  warning: string;
-  default_password: string;
-  accounts: DevDemoAccount[];
-}

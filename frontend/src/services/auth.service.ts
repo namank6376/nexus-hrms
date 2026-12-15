@@ -3,7 +3,6 @@ import type { MessageResponse } from "@/types/api";
 import type {
   AuthContext,
   AuthResponse,
-  DevAccountsResponse,
   LoginEvent,
   UserSession,
 } from "@/types/auth";
@@ -16,6 +15,20 @@ export const authService = {
     organization_code?: string;
   }) {
     return apiRequest<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuth: true,
+    });
+  },
+  requestAccountAccess(payload: {
+    organization_code: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    phone_number?: string;
+    message?: string;
+  }) {
+    return apiRequest<MessageResponse>("/auth/account-requests", {
       method: "POST",
       body: JSON.stringify(payload),
       skipAuth: true,
@@ -105,9 +118,6 @@ export const authService = {
     }>(`/auth/sso/providers?organization_code=${encodeURIComponent(orgCode)}`, {
       skipAuth: true,
     });
-  },
-  getDevAccounts() {
-    return apiRequest<DevAccountsResponse>("/auth/dev-accounts", { skipAuth: true });
   },
   listSessions() {
     return apiRequest<UserSession[]>("/sessions");

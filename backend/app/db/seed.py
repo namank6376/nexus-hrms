@@ -116,6 +116,19 @@ def seed_development_data(db: Session) -> None:
     roles_by_code = ensure_rbac_catalog(db)
 
     if not settings.is_demo_enabled:
+        if not settings.is_development:
+            demo_users = db.scalars(
+                select(User).where(
+                    User.email.like("%@nexus-demo.local"),
+                    User.status != "inactive",
+                    User.is_deleted.is_(False),
+                )
+            ).all()
+            for user in demo_users:
+                user.status = "inactive"
+                user.employment_status_summary = "inactive"
+            if demo_users:
+                logger.info("Deactivated %s seeded demo account(s) for production mode.", len(demo_users))
         db.commit()
         logger.info("Production/non-demo mode: RBAC catalog ensured without demo accounts.")
         return

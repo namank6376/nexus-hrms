@@ -5,8 +5,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.core.exceptions import ValidationAppError
 from app.permissions.dependencies import require_permission
 from app.permissions.engine import AuthorizationContext
+from app.schemas.account_access import (
+    AccountAccessProvision,
+    AccountAccessReject,
+    AccountAccessRequestOut,
+)
 from app.schemas.common import MessageResponse, PaginatedResponse
 from app.schemas.user import (
     AdminPasswordRecoveryResponse,
@@ -16,8 +22,67 @@ from app.schemas.user import (
     UserUpdate,
 )
 from app.services import user_service as user_svc
+from app.services import account_access_service as account_access_svc
 
 router = APIRouter(prefix="/users", tags=["Users & Access"])
+
+
+@router.get("/account-requests", response_model=list[AccountAccessRequestOut])
+def list_account_access_requests(
+    status: str = Query(default="pending"),
+    auth_ctx: AuthorizationContext = Depends(require_permission("settings.users:view")),
+    db: Session = Depends(get_db),
+):
+    if status not in {"pending", "approved", "rejected"}:
+        raise ValidationAppError("Status must be pending, approved, or rejected.")
+    return account_access_svc.list_account_access_requests(
+        db, organization_id=auth_ctx.organization_id, status=status
+    )
+
+
+@router.post(
+    "/account-requests/{request_id}/provision",
+    response_model=UserOut,
+    status_code=201,
+)
+def provision_account_access_request(
+    request_id: uuid.UUID,
+    payload: AccountAccessProvision,
+    request: Request,
+    auth_ctx: AuthorizationContext = Depends(require_permission("settings.users:create")),
+    db: Session = Depends(get_db),
+):
+    return account_access_svc.provision_account_access_request(
+        db,
+        organization_id=auth_ctx.organization_id,
+        request_id=request_id,
+        payload=payload,
+        actor=auth_ctx.user,
+        audit_request_id=getattr(request.state, "request_id", None),
+        ip_address=getattr(request.state, "client_ip", None),
+    )
+
+
+@router.post(
+    "/account-requests/{request_id}/reject",
+    response_model=AccountAccessRequestOut,
+)
+def reject_account_access_request(
+    request_id: uuid.UUID,
+    payload: AccountAccessReject,
+    request: Request,
+    auth_ctx: AuthorizationContext = Depends(require_permission("settings.users:create")),
+    db: Session = Depends(get_db),
+):
+    return account_access_svc.reject_account_access_request(
+        db,
+        organization_id=auth_ctx.organization_id,
+        request_id=request_id,
+        review_note=payload.review_note,
+        actor=auth_ctx.user,
+        audit_request_id=getattr(request.state, "request_id", None),
+        ip_address=getattr(request.state, "client_ip", None),
+    )
 
 
 @router.get("", response_model=PaginatedResponse[UserOut])

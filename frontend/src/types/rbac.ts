@@ -65,6 +65,21 @@ export interface OrgUser {
   created_at: string;
 }
 
+export interface AccountAccessRequest {
+  id: string;
+  organization_id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone_number: string | null;
+  message: string | null;
+  status: string;
+  reviewed_by_user_id: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+}
+
 export interface AuditLogItem {
   id: string;
   organization_id: string | null;
